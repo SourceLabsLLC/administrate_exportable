@@ -40,6 +40,16 @@ RSpec.describe "Exporter Concern", type: :request do
       expect(rows[1][2]).to eq "Roe"
     end
 
+    it "exports records in the sort order selected on the index page" do
+      User.create(first_name: "Anna", last_name: "Abe")
+      User.create(first_name: "Zoe", last_name: "Zed")
+      User.create(first_name: "Mike", last_name: "Moe")
+
+      get export_admin_users_url(format: :csv, user: {order: "first_name", direction: "desc"})
+
+      expect(CSV.parse(response.body).drop(1).map { |row| row[1] }).to eq %w[Zoe Mike Anna]
+    end
+
     it "exports only headers when the search has no results" do
       get export_admin_users_url(format: :csv, search: "nobody")
 

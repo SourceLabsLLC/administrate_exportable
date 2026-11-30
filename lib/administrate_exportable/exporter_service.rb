@@ -16,7 +16,7 @@ module AdministrateExportable
       CSV.generate(headers: true) do |csv|
         csv << headers
 
-        collection.find_each do |record|
+        each_record do |record|
           csv << attributes_to_export.map do |attribute_key, attribute_type|
             record_attribute(record, attribute_key, attribute_type)
           end
@@ -76,6 +76,17 @@ module AdministrateExportable
         attribute_options = attribute_type.try(:options)
 
         !attribute_options || attribute_options[:export] != false
+      end
+    end
+
+    # find_each discards any ORDER BY and walks the table in primary key
+    # batches, so keep the sort the user picked on the index page when the
+    # relation has one, and only batch unordered exports.
+    def each_record(&block)
+      if collection.order_values.any?
+        collection.each(&block)
+      else
+        collection.find_each(&block)
       end
     end
 

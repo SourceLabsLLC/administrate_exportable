@@ -126,6 +126,37 @@ RSpec.describe AdministrateExportable::ExporterService, type: :helper do
       end
     end
 
+    context "when the resources are ordered" do
+      before do
+        User.create(first_name: "Zoe", last_name: "Zed")
+        User.create(first_name: "Anna", last_name: "Abe")
+      end
+
+      it "exports the records in the requested order" do
+        result = AdministrateExportable::ExporterService.csv(UserDashboard.new, User, User.order(first_name: :desc))
+
+        expect(CSV.parse(result).drop(1).map { |row| row[1] }).to eq %w[Zoe John Anna]
+      end
+
+      it "does not trip error_on_ignored_order" do
+        original = ActiveRecord.error_on_ignored_order
+        ActiveRecord.error_on_ignored_order = true
+
+        expect { AdministrateExportable::ExporterService.csv(UserDashboard.new, User, User.order(:last_name)) }.not_to raise_error
+      ensure
+        ActiveRecord.error_on_ignored_order = original
+      end
+    end
+
+    context "when the resources are not ordered" do
+      it "exports the records in batches" do
+        resources = User.all
+        expect(resources).to receive(:find_each).and_call_original
+
+        AdministrateExportable::ExporterService.csv(UserDashboard.new, User, resources)
+      end
+    end
+
     context "preloading associations" do
       before do
         user = User.create(first_name: "Jane", last_name: "Roe", email: "jane@email.com", password: "1234567891011213")
@@ -142,6 +173,13 @@ RSpec.describe AdministrateExportable::ExporterService, type: :helper do
 
       it "does not issue a query per record for exported associations" do
         queries = count_queries { AdministrateExportable::ExporterService.csv(UserDashboard.new, User, User.all) }
+
+        # users + dogs + cats
+        expect(queries).to eq 3
+      end
+
+      it "preloads associations for ordered exports" do
+        queries = count_queries { AdministrateExportable::ExporterService.csv(UserDashboard.new, User, User.order(:first_name)) }
 
         # users + dogs + cats
         expect(queries).to eq 3
